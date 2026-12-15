@@ -1,0 +1,4 @@
+model,iou,f1,precision,recall,accuracy
+SAR Threshold (VV < -16 dB),0.8181,0.9,0.9324,0.8697,0.9941
+HistGradientBoosting (SAR + DEM),0.1507,0.2619,0.1516,0.9622,0.8332
+"PyTorch U-Net (SAR + DEM, CUDA)",0.5697,0.7258,0.5814,0.9657,0.9776

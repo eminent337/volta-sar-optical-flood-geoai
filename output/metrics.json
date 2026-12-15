@@ -1,0 +1,15 @@
+{
+  "iou": 0.5696579855663634,
+  "f1": 0.7258370814592704,
+  "precision": 0.5814251401120897,
+  "recall": 0.9656914893617021,
+  "accuracy": 0.9775693444982336,
+  "tp": 3631,
+  "fp": 2614,
+  "fn": 129,
+  "threshold": 0.8,
+  "flooded_area_km2": 41.76,
+  "train_seconds": 73.82,
+  "device": "cuda",
+  "gpu_name": "Tesla T4"
+}

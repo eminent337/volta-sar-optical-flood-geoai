@@ -20,6 +20,18 @@ Every input layer is fetched live and co-registered onto a common **30 m UTM Zon
 2. **Leakage-Free Spatial Block Split:** North 60% of the basin for training; South 40% held out for spatial generalization evaluation.
 3. **Model:** 4-level PyTorch `UNetFloodSeg` trained with masked BCE + Dice loss on **Google Colab Tesla T4 GPU**.
 
+## Spatial Holdout Benchmark (Colab Tesla T4, South 40% Unseen Basin)
+
+| Model | IoU | F1 | Precision | Recall | Accuracy |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **SAR Threshold (`VV < -16 dB`)** | **0.8181** | **0.9000** | **0.9324** | 0.8697 | **0.9941** |
+| **PyTorch U-Net (8-ch SAR + DEM, CUDA)** | 0.5697 | 0.7258 | 0.5814 | **0.9657** | 0.9776 |
+| HistGradientBoosting (Tabular SAR + DEM) | 0.1507 | 0.2619 | 0.1516 | 0.9622 | 0.8332 |
+
+- **GPU Run:** `Tesla T4` (`73.82 s` for 50 epochs across 300 real `128×128` patches)
+- **Estimated Flooded Extent (U-Net):** `41.76 km²` across the `926×927` (`30 m`) Lower Volta grid
+- **Interactive Map:** `output/volta_flood_map.html`
+
 ## Quickstart
 ```bash
 PYTHONPATH=src pytest -q
