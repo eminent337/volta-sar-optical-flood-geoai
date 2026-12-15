@@ -80,7 +80,7 @@ def extract_patches(
     return np.array(xs, dtype=np.float32), np.array(ys, dtype=np.float32), np.array(ms, dtype=np.float32)
 
 
-def masked_bce_dice_loss(logits: torch.Tensor, targets: torch.Tensor, mask: torch.Tensor, pos_weight: float = 4.0) -> torch.Tensor:
+def masked_bce_dice_loss(logits: torch.Tensor, targets: torch.Tensor, mask: torch.Tensor, pos_weight: float = 1.0) -> torch.Tensor:
     bce_fn = nn.BCEWithLogitsLoss(reduction="none", pos_weight=torch.tensor([pos_weight], device=logits.device))
     bce = (bce_fn(logits.squeeze(1), targets) * mask).sum() / torch.clamp(mask.sum(), min=1.0)
     probs = torch.sigmoid(logits.squeeze(1)) * mask

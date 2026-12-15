@@ -38,7 +38,7 @@ from volta_flood.stac_fetch import TARGET_RES_M, fetch_volta_cube
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--lr", type=float, default=1e-3)
     args = parser.parse_args()
@@ -68,6 +68,7 @@ def main() -> None:
     device = torch.device(args.device)
     model = UNetFloodSeg(in_channels=8, base_channels=32).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     loader = DataLoader(
         TensorDataset(torch.from_numpy(x_tr), torch.from_numpy(y_tr), torch.from_numpy(m_tr)),
         batch_size=args.batch_size,
@@ -85,7 +86,8 @@ def main() -> None:
             loss.backward()
             optimizer.step()
             losses.append(float(loss.item()))
-        if epoch == 1 or epoch % 5 == 0 or epoch == args.epochs:
+        scheduler.step()
+        if epoch == 1 or epoch % 10 == 0 or epoch == args.epochs:
             print(f"Epoch {epoch:02d}/{args.epochs} | loss={np.mean(losses):.4f}")
     train_sec = time.time() - t0
 
@@ -113,7 +115,7 @@ def main() -> None:
     with open(out_dir / "metrics.json", "w") as f:
         json.dump(test_metrics, f, indent=2)
 
-    fig, axes = plt.subplots(2, 2, figsize=(13, 10), dpi=300)
+    fig, axes = plt.subplots(2, 2, figsize=(12, 9), dpi=180)
     axes[0, 0].imshow(cube["pre_vv"], cmap="gray", vmin=-22, vmax=-2)
     axes[0, 0].set_title("Pre-Flood Sentinel-1 VV (2023-08-24, dB)")
     axes[0, 1].imshow(cube["post_vv"], cmap="gray", vmin=-22, vmax=-2)
@@ -127,7 +129,7 @@ def main() -> None:
     for ax in axes.ravel():
         ax.axis("off")
     plt.tight_layout()
-    plt.savefig(out_dir / "volta_flood_diagnostics.png", dpi=300)
+    plt.savefig(out_dir / "volta_flood_diagnostics.png", dpi=180)
     plt.close(fig)
 
     print("Holdout Test Metrics:", json.dumps(test_metrics, indent=2))
