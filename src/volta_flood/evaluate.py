@@ -87,4 +87,4 @@ def masked_bce_dice_loss(logits: torch.Tensor, targets: torch.Tensor, mask: torc
     t_masked = targets * mask
     inter = (probs * t_masked).sum()
     dice = 1.0 - (2.0 * inter + 1e-4) / (probs.sum() + t_masked.sum() + 1e-4)
-    return 0.5 * bce + 0.5 * dice
+    return 0.85 * bce + 0.15 * dice

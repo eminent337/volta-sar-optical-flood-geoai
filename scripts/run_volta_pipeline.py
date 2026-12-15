@@ -151,8 +151,7 @@ def main() -> None:
     print("\nSpatial Holdout Benchmark:\n", bench_df.to_string(index=False))
 
     # Interactive Folium Web Map centered on Mepe-Sogakope
-    fmap = folium.Map(location=[6.075, 0.575], zoom_start=11, tiles="CartoDB positron")
-    folium.TileLayer("OpenStreetMap").add_to(fmap)
+    fmap = folium.Map(location=[6.075, 0.575], zoom_start=11, tiles="OpenStreetMap")
     folium.Rectangle(bounds=[[5.95, 0.45], [6.20, 0.70]], color="#1f77b4", weight=2, fill=False, tooltip="Lower Volta Study Area (30m UTM 31N)").add_to(fmap)
     folium.Marker([6.098, 0.573], popup=f"Mepe / Lower Volta Flood GeoAI | U-Net IoU={test_metrics['iou']:.3f}, Flood={flooded_km2:.2f} km^2").add_to(fmap)
     fmap.save(str(out_dir / "volta_flood_map.html"))
