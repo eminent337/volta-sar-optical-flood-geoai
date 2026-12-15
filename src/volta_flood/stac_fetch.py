@@ -23,7 +23,8 @@ TARGET_RES_M = 30.0
 
 PRE_S1_ID = "S1A_IW_GRDH_1SDV_20230824T181022_20230824T181047_050021_0604A6_rtc"
 POST_S1_ID = "S1A_IW_GRDH_1SDV_20231023T181023_20231023T181048_050896_06228D_rtc"
-POST_S2_ID = "S2A_MSIL2A_20231030T101141_R022_T30NZM_20241108T000202"
+POST_S2_T30_ID = "S2A_MSIL2A_20231030T101141_R022_T30NZM_20241108T000202"
+POST_S2_T31_ID = "S2A_MSIL2A_20231030T101141_R022_T31NBG_20231030T191104"
 
 
 def sign_pc_href(href: str) -> str:
@@ -88,22 +89,26 @@ def fetch_volta_cube(out_npz: Path) -> Path:
 
     pre_s1 = get_stac_item("sentinel-1-rtc", PRE_S1_ID)
     post_s1 = get_stac_item("sentinel-1-rtc", POST_S1_ID)
-    post_s2 = get_stac_item("sentinel-2-l2a", POST_S2_ID)
+    post_s2_t30 = get_stac_item("sentinel-2-l2a", POST_S2_T30_ID)
+    post_s2_t31 = get_stac_item("sentinel-2-l2a", POST_S2_T31_ID)
 
     def to_db(arr: np.ndarray) -> np.ndarray:
         return (10.0 * np.log10(np.clip(arr, 1e-5, None))).astype(np.float32)
+
+    def mosaic_s2_band(asset_key: str, resampling: Resampling = Resampling.bilinear) -> np.ndarray:
+        a = reproject_cog_to_grid(post_s2_t30["assets"][asset_key]["href"], dst_transform, height, width, resampling=resampling)
+        b = reproject_cog_to_grid(post_s2_t31["assets"][asset_key]["href"], dst_transform, height, width, resampling=resampling)
+        return np.where(np.isfinite(a) & (a > 0), a, b).astype(np.float32)
 
     pre_vv = to_db(reproject_cog_to_grid(pre_s1["assets"]["vv"]["href"], dst_transform, height, width))
     pre_vh = to_db(reproject_cog_to_grid(pre_s1["assets"]["vh"]["href"], dst_transform, height, width))
     post_vv = to_db(reproject_cog_to_grid(post_s1["assets"]["vv"]["href"], dst_transform, height, width))
     post_vh = to_db(reproject_cog_to_grid(post_s1["assets"]["vh"]["href"], dst_transform, height, width))
 
-    s2_b03 = reproject_cog_to_grid(post_s2["assets"]["B03"]["href"], dst_transform, height, width)
-    s2_b08 = reproject_cog_to_grid(post_s2["assets"]["B08"]["href"], dst_transform, height, width)
-    s2_b11 = reproject_cog_to_grid(post_s2["assets"]["B11"]["href"], dst_transform, height, width)
-    s2_scl = reproject_cog_to_grid(
-        post_s2["assets"]["SCL"]["href"], dst_transform, height, width, resampling=Resampling.nearest
-    )
+    s2_b03 = mosaic_s2_band("B03")
+    s2_b08 = mosaic_s2_band("B08")
+    s2_b11 = mosaic_s2_band("B11")
+    s2_scl = mosaic_s2_band("SCL", resampling=Resampling.nearest)
 
     # Copernicus GLO-30 DEM tiles covering 5.95-6.20 N, 0.45-0.70 E (N05_E000 and N06_E000)
     dem_n05 = reproject_cog_to_grid(

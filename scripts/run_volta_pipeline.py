@@ -16,9 +16,12 @@ import sys
 import time
 from pathlib import Path
 
+import folium
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import torch
+from sklearn.ensemble import HistGradientBoostingClassifier
 from torch.utils.data import DataLoader, TensorDataset
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -121,6 +124,39 @@ def main() -> None:
 
     out_dir = ROOT_DIR / "output"
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 3-Way Model Benchmark on the identical spatial holdout split (South 40%)
+    y_test = y[split_row:, :][test_mask]
+    sar_thresh_pred = (cube["post_vv"][split_row:, :][test_mask] < -16.0).astype(np.float32)
+    m_thresh = compute_segmentation_metrics(y_test, sar_thresh_pred, threshold=0.5)
+
+    train_px_mask = mask[:split_row, :] > 0.5
+    x_tr_tab = x_norm[:, :split_row, :][:, train_px_mask].T
+    y_tr_tab = y[:split_row, :][train_px_mask].astype(np.int32)
+    step = max(1, len(y_tr_tab) // 40000)
+    hgb = HistGradientBoostingClassifier(max_iter=150, max_depth=6, random_state=42)
+    hgb.fit(x_tr_tab[::step], y_tr_tab[::step])
+    x_te_tab = x_norm[:, split_row:, :][:, test_mask].T
+    hgb_probs = hgb.predict_proba(x_te_tab)[:, 1]
+    m_hgb = compute_segmentation_metrics(y_test, hgb_probs, threshold=0.5)
+
+    bench_df = pd.DataFrame(
+        [
+            {"model": "SAR Threshold (VV < -16 dB)", **{k: round(m_thresh[k], 4) for k in ("iou", "f1", "precision", "recall", "accuracy")}},
+            {"model": "HistGradientBoosting (SAR + DEM)", **{k: round(m_hgb[k], 4) for k in ("iou", "f1", "precision", "recall", "accuracy")}},
+            {"model": "PyTorch U-Net (SAR + DEM, CUDA)", **{k: round(test_metrics[k], 4) for k in ("iou", "f1", "precision", "recall", "accuracy")}},
+        ]
+    )
+    bench_df.to_csv(out_dir / "benchmark_comparison.csv", index=False)
+    print("\nSpatial Holdout Benchmark:\n", bench_df.to_string(index=False))
+
+    # Interactive Folium Web Map centered on Mepe-Sogakope
+    fmap = folium.Map(location=[6.075, 0.575], zoom_start=11, tiles="CartoDB positron")
+    folium.TileLayer("OpenStreetMap").add_to(fmap)
+    folium.Rectangle(bounds=[[5.95, 0.45], [6.20, 0.70]], color="#1f77b4", weight=2, fill=False, tooltip="Lower Volta Study Area (30m UTM 31N)").add_to(fmap)
+    folium.Marker([6.098, 0.573], popup=f"Mepe / Lower Volta Flood GeoAI | U-Net IoU={test_metrics['iou']:.3f}, Flood={flooded_km2:.2f} km^2").add_to(fmap)
+    fmap.save(str(out_dir / "volta_flood_map.html"))
+
     with open(out_dir / "metrics.json", "w") as f:
         json.dump(test_metrics, f, indent=2)
 
