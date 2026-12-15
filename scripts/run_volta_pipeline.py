@@ -61,7 +61,7 @@ def main() -> None:
     x_norm, _, _ = normalize_channels(x_raw, mean=mean, std=std)
 
     x_tr, y_tr, m_tr = extract_patches(
-        x_norm[:, :split_row, :], y[:split_row, :], mask[:split_row, :], patch_size=128, stride=64
+        x_norm[:, :split_row, :], y[:split_row, :], mask[:split_row, :], patch_size=128, stride=32, min_valid_frac=0.2
     )
     print(f"Cube: {h}x{w} @ {TARGET_RES_M:.0f}m | Train patches: {len(x_tr)} | Device: {args.device}")
 
@@ -100,10 +100,19 @@ def main() -> None:
         logits = model(torch.from_numpy(x_pad[None, ...]).to(device))
         probs = torch.sigmoid(logits).squeeze().cpu().numpy()[:h, :w]
 
+    # Select threshold on training clear pixels maximizing F1, then evaluate untouched holdout South 40%
+    train_mask = mask[:split_row, :] > 0.5
+    best_th, best_f1 = 0.5, -1.0
+    for th in np.linspace(0.3, 0.85, 12):
+        m_tr_eval = compute_segmentation_metrics(y[:split_row, :][train_mask], probs[:split_row, :][train_mask], threshold=float(th))
+        if m_tr_eval["f1"] > best_f1:
+            best_f1, best_th = m_tr_eval["f1"], float(th)
+
     test_mask = mask[split_row:, :] > 0.5
-    test_metrics = compute_segmentation_metrics(y[split_row:, :][test_mask], probs[split_row:, :][test_mask], threshold=0.5)
+    test_metrics = compute_segmentation_metrics(y[split_row:, :][test_mask], probs[split_row:, :][test_mask], threshold=best_th)
+    test_metrics["threshold"] = round(best_th, 3)
     pixel_area_km2 = (TARGET_RES_M * TARGET_RES_M) / 1e6
-    flooded_km2 = float(np.sum(probs >= 0.5) * pixel_area_km2)
+    flooded_km2 = float(np.sum(probs >= best_th) * pixel_area_km2)
     test_metrics["flooded_area_km2"] = round(flooded_km2, 2)
     test_metrics["train_seconds"] = round(train_sec, 2)
     test_metrics["device"] = args.device
